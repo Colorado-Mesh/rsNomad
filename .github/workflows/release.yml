@@ -18,7 +18,10 @@ permissions:
 env:
   RELEASE_TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
   PACKAGE_ROOT: rsNomad
-  RSNOMAD_RSRETICULUM_REF: main
+  # Pin sibling path-dep so release builds match CI and Cargo.lock.
+  # Bump this when regenerating the lockfile against a newer rsReticulum.
+  # Includes ReplyFile + set_request_handler_ex(..., Option<Identity>).
+  RSNOMAD_RSRETICULUM_REF: e16bd152256a5caffb704446bbe15530c1b20f48
 
 jobs:
   build:

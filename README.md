@@ -23,7 +23,7 @@ rsNomad is a Rust implementation of Nomad Network **page, file, and media hostin
 over Reticulum Links, plus shared **client request helpers** (path hashes, bodies,
 timeouts). This is not a fork of NomadNet; it is NomadNet interaction-layer
 behavior written in a different language, focused on staying interoperable with
-Python NomadNet **1.4.3** hosting (`Node.py` pages/files/media including
+Python NomadNet **1.5.2** hosting (`Node.py` pages/files/media including
 non-WebP→WebP conversion) and MeshChat / mesh-client browsers. It is not the
 source-of-truth implementation — do not treat it as one.
 
@@ -276,14 +276,18 @@ CRUD.
 
 ## Compatibility Notes
 
-Target clients: Python [NomadNet](https://github.com/markqvist/NomadNet) **1.4.3**
+Target clients: Python [NomadNet](https://github.com/markqvist/NomadNet) **1.5.2**
 and MeshChat browsers, plus [mesh-client](https://github.com/Colorado-Mesh/mesh-client)
 Nomad tab.
 
-Compatibility target for hosting behavior is NomadNet **1.4.3**
+Compatibility target for hosting behavior is NomadNet **1.5.2**
 (`Node.py`: `serve_page`, `serve_file`, `serve_media` with conversion,
-`request_allowed`). CGI is **opt-in** and sandboxed (cleared env); Python
-inherits the parent environment — an intentional hardening difference.
+`request_allowed`). The `1.4.3` → `1.5.2` `Node.py` serving diff only adds
+destination `link_cost` / `stamp_value`; network stamps are a Reticulum
+transport feature not yet exposed by rsReticulum, so rsNomad serves the same
+pages/files/media but cannot advertise or enforce a node link cost/stamp value.
+CGI is **opt-in** and sandboxed (cleared env); Python inherits the parent
+environment — an intentional hardening difference.
 
 **Embedder contract (mesh-client reticulum sidecar):** call into `nomad-core`
 only. Do not own a sidecar `ImageCache` or create `<content_root>/cache/images/`.
