@@ -1,0 +1,7 @@
+[advisories]
+# RUSTSEC-2026-0620: curve25519-dalek 4.1.3 scalar multiplication bug in the
+# AVX-512 backend. That backend is only enabled on nightly builds with
+# avx512ifma/avx512vl; CI and released builds use stable Rust, and x25519
+# (used for Reticulum links) is explicitly unaffected. Remove this ignore once
+# rsReticulum moves to curve25519-dalek >= 5.1.0.
+ignore = ["RUSTSEC-2026-0620"]
