@@ -282,10 +282,12 @@ Nomad tab.
 
 Compatibility target for hosting behavior is NomadNet **1.5.2**
 (`Node.py`: `serve_page`, `serve_file`, `serve_media` with conversion,
-`request_allowed`). The `1.4.3` → `1.5.2` `Node.py` serving diff only adds
-destination `link_cost` / `stamp_value`; network stamps are a Reticulum
-transport feature not yet exposed by rsReticulum, so rsNomad serves the same
-pages/files/media but cannot advertise or enforce a node link cost/stamp value.
+`request_allowed`). The `1.4.3` → `1.5.2` `Node.py` serving diff adds
+destination `link_cost` / `stamp_value`. Node announces go through
+rsReticulum's destination stamper, so they carry the Reticulum 1.6
+stamp/link-cost extension enforced by 1.6.2 peers. rsNomad does not yet expose
+per-node `link_cost` / `stamp_value` configuration; NomadNet defaults to a link
+cost of 17.8.
 CGI is **opt-in** and sandboxed (cleared env); Python inherits the parent
 environment — an intentional hardening difference.
 

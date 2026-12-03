@@ -18,7 +18,8 @@ mod request;
 mod storage;
 
 pub use announce::{
-    MAX_ANNOUNCE_NAME_BYTES, build_nomad_announce_packet, clamp_node_name, nomad_destination_hash,
+    MAX_ANNOUNCE_NAME_BYTES, build_nomad_announce_packet, build_stamped_nomad_announce_packet,
+    clamp_node_name, nomad_destination_hash,
 };
 pub use client::{
     NOMAD_PATH_LOOKUP_SECS, NOMAD_RF_FIRST_HOP_SECS, NOMAD_RF_MAX_OVERALL_SECS,
