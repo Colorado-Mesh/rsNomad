@@ -33,15 +33,13 @@ static hosting release used by mesh-client (#613).
 - Client Link request helpers: `build_page_request` / `build_file_request` /
   `build_media_request`, timeout stages, `reply_file_name`
 
-## Blocked upstream (rsReticulum)
+## Hosting policy (NomadNet 1.5.1+)
 
-- **Network stamps (NomadNet 1.5.0+)**: destination `link_cost` / `stamp_value`
-  and link-request stamp generation/validation. rsReticulum 1.2.0 only supports
-  interface-discovery stamps, so rsNomad cannot advertise or enforce a node
-  link cost yet. Add `NomadNodeConfig` fields once rsReticulum exposes the
-  destination API.
-- Without link-stamp support, rsReticulum-based clients also cannot connect to
-  Python NomadNet 1.5.2 nodes using the default link cost (17.8).
+- **Per-node link cost and stamp value**: destination `link_cost` /
+  `stamp_value` configuration is not exposed by `NomadNodeConfig` yet.
+  Announce stamping itself uses rsReticulum's destination stamper, and
+  rsReticulum clients stamp link requests at the destination's recalled link
+  cost (NomadNet 1.5.2 nodes advertise 17.8).
 
 ## Near-term
 

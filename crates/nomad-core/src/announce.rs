@@ -1,8 +1,13 @@
 //! Build and send `nomadnetwork.node` announces with UTF-8 display-name app data.
+//!
+//! Production announces go through rsReticulum's destination stamper so they
+//! carry the Reticulum 1.6 stamp/link-cost extension. Reticulum 1.6.2 peers
+//! filter unstamped announces (`Transport.STAMPS_ENFORCED`).
 
 use bytes::Bytes;
-use rns_identity::destination::Destination;
+use rns_identity::destination::{DestType, Destination, DestinationError, Direction};
 use rns_identity::identity::Identity;
+use rns_runtime::destination_stamper;
 use rns_transport::messages::{OutboundRequest, TransportMessage};
 use tokio::sync::mpsc;
 
@@ -30,7 +35,11 @@ pub fn clamp_node_name(name: &str) -> String {
     name
 }
 
-/// Build a raw announce packet with optional UTF-8 display name as app data.
+/// Build an unstamped announce packet with optional UTF-8 display name as app data.
+///
+/// Wire-shape helper for tests and callers that must inspect the pre-1.6
+/// encoding. Production announces use [`build_stamped_nomad_announce_packet`],
+/// which appends the destination stamp extension.
 pub fn build_nomad_announce_packet(
     identity: &Identity,
     display_name: Option<&str>,
@@ -60,38 +69,98 @@ pub fn build_nomad_announce_packet(
     Ok(raw)
 }
 
-/// Queue an announce on the transport (non-blocking try_send).
+/// Build a stamped announce packet with optional UTF-8 display name as app data.
+///
+/// Stamping waits for the destination proof-of-work the runtime policy asks
+/// for; the runtime persists it, so later announces reuse it. `Ok(None)` from
+/// the stamper means emission was cancelled (shutdown or superseded).
+pub async fn build_stamped_nomad_announce_packet(
+    identity: &Identity,
+    display_name: Option<&str>,
+) -> Result<Vec<u8>, NomadError> {
+    let app_data_owned = display_name.map(clamp_node_name).filter(|s| !s.is_empty());
+    let app_data = app_data_owned.as_ref().map(|s| s.as_bytes());
+    let dest_hash = nomad_destination_hash(identity);
+    let mut destination = Destination::new(
+        Some(identity),
+        Direction::In,
+        DestType::Single,
+        NOMAD_NODE_ASPECT,
+    )
+    .map_err(|e| NomadError::message(format!("nomad announce destination: {e}")))?;
+    if destination.hash != dest_hash {
+        return Err(NomadError::message(format!(
+            "nomad announce dest hash mismatch (expected {}, got {})",
+            hex::encode(dest_hash),
+            hex::encode(destination.hash)
+        )));
+    }
+    match destination_stamper::announce_packet(
+        &mut destination,
+        identity,
+        app_data,
+        None,
+        false,
+        None,
+    )
+    .await
+    {
+        Ok(Some(raw)) => Ok(raw),
+        Ok(None) => Err(NomadError::message(
+            "nomad announce cancelled before its stamp was ready",
+        )),
+        Err(DestinationError::AnnounceTooLarge(size)) => Err(NomadError::message(format!(
+            "nomad announce too large ({size} bytes)"
+        ))),
+        Err(e) => Err(NomadError::message(format!("nomad announce: {e}"))),
+    }
+}
+
+/// Queue one stamped announce on the transport without blocking the caller.
+///
+/// Link-manager announce callbacks are synchronous, so stamp generation runs on
+/// a spawned task and the packet is queued when ready.
 pub fn send_nomad_announce_try(
     transport_tx: &mpsc::Sender<TransportMessage>,
     identity: &Identity,
     display_name: Option<&str>,
 ) {
-    let raw = match build_nomad_announce_packet(identity, display_name) {
-        Ok(raw) => raw,
-        Err(e) => {
-            tracing::warn!(error = %e, "failed to build nomad announce");
-            return;
-        }
+    let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        tracing::warn!("nomad announce skipped: no async runtime");
+        return;
     };
-    let dest_hash = nomad_destination_hash(identity);
-    if transport_tx
-        .try_send(TransportMessage::Outbound(OutboundRequest {
-            raw: Bytes::from(raw),
-            destination_hash: dest_hash,
-        }))
-        .is_err()
-    {
-        tracing::debug!("nomad announce dropped (transport channel full)");
-    }
+    let transport_tx = transport_tx.clone();
+    let identity = identity.clone();
+    let display_name = display_name.map(str::to_string);
+    handle.spawn(async move {
+        let raw =
+            match build_stamped_nomad_announce_packet(&identity, display_name.as_deref()).await {
+                Ok(raw) => raw,
+                Err(e) => {
+                    tracing::warn!(error = %e, "failed to build nomad announce");
+                    return;
+                }
+            };
+        let dest_hash = nomad_destination_hash(&identity);
+        if transport_tx
+            .try_send(TransportMessage::Outbound(OutboundRequest {
+                raw: Bytes::from(raw),
+                destination_hash: dest_hash,
+            }))
+            .is_err()
+        {
+            tracing::debug!("nomad announce dropped (transport channel full)");
+        }
+    });
 }
 
-/// Awaited announce send.
+/// Awaited stamped announce send.
 pub async fn send_nomad_announce(
     transport_tx: &mpsc::Sender<TransportMessage>,
     identity: &Identity,
     display_name: Option<&str>,
 ) -> Result<(), NomadError> {
-    let raw = build_nomad_announce_packet(identity, display_name)?;
+    let raw = build_stamped_nomad_announce_packet(identity, display_name).await?;
     let dest_hash = nomad_destination_hash(identity);
     transport_tx
         .send(TransportMessage::Outbound(OutboundRequest {
@@ -105,7 +174,41 @@ pub async fn send_nomad_announce(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::OnceLock;
+
+    use rns_identity::announce::{
+        ANNOUNCE_EXT_LENGTH, ANNOUNCE_EXT_MARKER, AnnounceData, AnnounceStampExt,
+    };
+    use rns_identity::destination::AnnounceTime;
+    use rns_runtime::destination_stamper;
+    use rns_transport::stamps::StampPolicy;
+
     use super::*;
+
+    async fn stamp_policy_lock() -> tokio::sync::MutexGuard<'static, ()> {
+        static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+        LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+            .lock()
+            .await
+    }
+
+    fn configure_unstamped() {
+        destination_stamper::configure(
+            StampPolicy {
+                stamp_destinations: false,
+                ..StampPolicy::default()
+            },
+            None,
+        );
+    }
+
+    fn announce_app_data(raw: &[u8]) -> Vec<u8> {
+        let (header, offset) =
+            rns_wire::header::PacketHeader::unpack(raw).expect("announce header");
+        let announce = AnnounceData::unpack(&raw[offset..], header.flags.context_flag)
+            .expect("announce payload");
+        announce.app_data.unwrap_or_default()
+    }
 
     /// The destination hash differs from the identity hash.
     #[test]
@@ -159,6 +262,8 @@ mod tests {
     /// Sending an announce on a closed channel reports that the transport is closed.
     #[tokio::test]
     async fn send_nomad_announce_closed_channel() {
+        let _policy = stamp_policy_lock().await;
+        configure_unstamped();
         let identity = Identity::new();
         let (tx, rx) = mpsc::channel(1);
         drop(rx);
@@ -166,5 +271,75 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, NomadError::TransportClosed));
+    }
+
+    /// The production builder appends the Reticulum 1.6 stamp/link-cost extension.
+    #[tokio::test]
+    async fn stamped_announce_appends_the_stamp_extension() {
+        let _policy = stamp_policy_lock().await;
+        let identity = Identity::new();
+
+        configure_unstamped();
+        let raw = build_stamped_nomad_announce_packet(&identity, Some("Demo"))
+            .await
+            .expect("unstamped announce");
+        assert_eq!(announce_app_data(&raw), b"Demo");
+
+        destination_stamper::configure(
+            StampPolicy {
+                stamp_destinations: true,
+                destination_cost: 1.0,
+                destination_value: 1.0,
+                ..StampPolicy::default()
+            },
+            None,
+        );
+        let raw = build_stamped_nomad_announce_packet(&identity, Some("Demo"))
+            .await
+            .expect("stamped announce");
+        let app_data = announce_app_data(&raw);
+        assert!(app_data.starts_with(b"Demo"));
+        assert!(app_data.len() >= b"Demo".len() + ANNOUNCE_EXT_LENGTH);
+        assert_eq!(
+            app_data[app_data.len() - ANNOUNCE_EXT_LENGTH],
+            ANNOUNCE_EXT_MARKER
+        );
+    }
+
+    /// The explicit-extension contract the builder relies on.
+    #[test]
+    fn announce_stamp_extension_is_appended_after_app_data() {
+        let identity = Identity::new();
+        let mut destination = Destination::new(
+            Some(&identity),
+            Direction::In,
+            DestType::Single,
+            NOMAD_NODE_ASPECT,
+        )
+        .expect("destination");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
+        let time = AnnounceTime::new(now as u64, now).expect("announce time");
+        let ext = AnnounceStampExt {
+            stamp: [0x7A; 14],
+            lr_cost: 12.5,
+        };
+        let raw = destination
+            .announce_packet_with_ext_at(
+                &identity,
+                Some(b"Demo"),
+                None,
+                false,
+                None,
+                time,
+                Some(&ext),
+            )
+            .expect("packet");
+        let app_data = announce_app_data(&raw);
+        assert_eq!(app_data.len(), b"Demo".len() + ANNOUNCE_EXT_LENGTH);
+        assert_eq!(app_data[b"Demo".len()], ANNOUNCE_EXT_MARKER);
+        assert_eq!(app_data[b"Demo".len() + 2..b"Demo".len() + 16], [0x7A; 14]);
     }
 }

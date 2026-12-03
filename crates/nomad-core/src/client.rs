@@ -143,6 +143,20 @@ pub fn build_media_request(media_path: &str) -> NomadClientRequest {
     }
 }
 
+/// Pack NomadNet file/media reply metadata: `{"name": <binary>}`.
+///
+/// NomadNet reads the file name from this MessagePack map; the value is binary
+/// (MIME `application/octet-stream` on the wire), matching Python `Node.py`.
+pub fn pack_file_name_metadata(file_name: &str) -> Vec<u8> {
+    let entries = vec![(
+        rmpv::Value::String(rmpv::Utf8String::from("name")),
+        rmpv::Value::Binary(file_name.as_bytes().to_vec()),
+    )];
+    let mut buf = Vec::new();
+    let _ = rmpv::encode::write_value(&mut buf, &rmpv::Value::Map(entries));
+    buf
+}
+
 /// Extract the `name` field from NomadNet file/media reply metadata (msgpack map).
 pub fn reply_file_name(metadata: Option<&[u8]>) -> Option<String> {
     let data = metadata.filter(|d| !d.is_empty())?;
@@ -224,7 +238,7 @@ mod tests {
     /// The file name is read from binary reply metadata.
     #[test]
     fn reply_file_name_from_binary_metadata() {
-        let meta = rns_runtime::link_manager::pack_file_name_metadata("Hero.webp");
+        let meta = crate::client::pack_file_name_metadata("Hero.webp");
         assert_eq!(reply_file_name(Some(&meta)).as_deref(), Some("Hero.webp"));
         assert_eq!(reply_file_name(None), None);
     }

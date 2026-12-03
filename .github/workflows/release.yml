@@ -21,7 +21,7 @@ env:
   # Pin sibling path-dep so release builds match CI and Cargo.lock.
   # Bump this when regenerating the lockfile against a newer rsReticulum.
   # Includes ReplyFile + set_request_handler_ex(..., Option<Identity>).
-  RSNOMAD_RSRETICULUM_REF: e16bd152256a5caffb704446bbe15530c1b20f48
+  RSNOMAD_RSRETICULUM_REF: ab56eac998d02d86fa5b0dab75bc786767972120
 
 jobs:
   build:

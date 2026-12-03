@@ -18,14 +18,15 @@ mod request;
 mod storage;
 
 pub use announce::{
-    MAX_ANNOUNCE_NAME_BYTES, build_nomad_announce_packet, clamp_node_name, nomad_destination_hash,
+    MAX_ANNOUNCE_NAME_BYTES, build_nomad_announce_packet, build_stamped_nomad_announce_packet,
+    clamp_node_name, nomad_destination_hash,
 };
 pub use client::{
     NOMAD_PATH_LOOKUP_SECS, NOMAD_RF_FIRST_HOP_SECS, NOMAD_RF_MAX_OVERALL_SECS,
     NOMAD_RF_PER_HOP_TIMEOUT_SECS, NOMAD_RF_TRANSFER_GRACE_SECS, NOMAD_TCP_LINK_ESTABLISH_SECS,
     NOMAD_TCP_TRANSFER_GRACE_SECS, NomadClientRequest, NomadEgress, build_file_request,
     build_media_request, build_page_request, link_initiator_hops, overall_timeout,
-    overall_timeout_secs, reply_file_name,
+    overall_timeout_secs, pack_file_name_metadata, reply_file_name,
 };
 pub use error::NomadError;
 pub use media_cache::{
