@@ -174,7 +174,7 @@ pub async fn send_nomad_announce(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Mutex, OnceLock};
+    use std::sync::OnceLock;
 
     use rns_identity::announce::{
         ANNOUNCE_EXT_LENGTH, ANNOUNCE_EXT_MARKER, AnnounceData, AnnounceStampExt,
@@ -185,11 +185,11 @@ mod tests {
 
     use super::*;
 
-    fn stamp_policy_lock() -> std::sync::MutexGuard<'static, ()> {
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        LOCK.get_or_init(|| Mutex::new(()))
+    async fn stamp_policy_lock() -> tokio::sync::MutexGuard<'static, ()> {
+        static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+        LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .await
     }
 
     fn configure_unstamped() {
@@ -262,7 +262,7 @@ mod tests {
     /// Sending an announce on a closed channel reports that the transport is closed.
     #[tokio::test]
     async fn send_nomad_announce_closed_channel() {
-        let _policy = stamp_policy_lock();
+        let _policy = stamp_policy_lock().await;
         configure_unstamped();
         let identity = Identity::new();
         let (tx, rx) = mpsc::channel(1);
@@ -276,7 +276,7 @@ mod tests {
     /// The production builder appends the Reticulum 1.6 stamp/link-cost extension.
     #[tokio::test]
     async fn stamped_announce_appends_the_stamp_extension() {
-        let _policy = stamp_policy_lock();
+        let _policy = stamp_policy_lock().await;
         let identity = Identity::new();
 
         configure_unstamped();

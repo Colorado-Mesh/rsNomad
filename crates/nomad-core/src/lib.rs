@@ -26,7 +26,7 @@ pub use client::{
     NOMAD_RF_PER_HOP_TIMEOUT_SECS, NOMAD_RF_TRANSFER_GRACE_SECS, NOMAD_TCP_LINK_ESTABLISH_SECS,
     NOMAD_TCP_TRANSFER_GRACE_SECS, NomadClientRequest, NomadEgress, build_file_request,
     build_media_request, build_page_request, link_initiator_hops, overall_timeout,
-    overall_timeout_secs, reply_file_name,
+    overall_timeout_secs, pack_file_name_metadata, reply_file_name,
 };
 pub use error::NomadError;
 pub use media_cache::{

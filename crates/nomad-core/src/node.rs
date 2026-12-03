@@ -12,9 +12,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use rns_identity::identity::Identity;
-use rns_runtime::link_manager::{
-    LinkManager, RequestOutcome, pack_file_name_metadata, register_destination,
-};
+use rns_runtime::link_manager::{LinkManager, RequestOutcome, register_destination};
 use rns_transport::messages::TransportMessage;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
@@ -27,6 +25,7 @@ use crate::announce::{
 #[cfg(unix)]
 use crate::cgi::run_cgi;
 use crate::cgi::{CgiOptions, is_unix_executable};
+use crate::client::pack_file_name_metadata;
 use crate::error::NomadError;
 use crate::media_cache::{MediaCache, MediaCacheConfig};
 use crate::media_convert::{
