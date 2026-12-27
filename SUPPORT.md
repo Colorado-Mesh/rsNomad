@@ -24,8 +24,8 @@ Security fixes are shipped in the next release on `main`.
 
 - Direct and transitive Rust dependencies are pinned in `Cargo.lock` and built with
   `--locked` in CI and releases.
-- Dependencies are updated through reviewed pull requests (including automated
-  Dependabot updates for registry crates and GitHub Actions).
+- Dependencies (including GitHub Actions pins) are updated manually by maintainers
+  through reviewed pull requests; no automated dependency-PR bot is configured.
 - Every change is checked by `cargo audit` and `cargo deny` (advisories, licenses per
   `deny.toml`, bans, and source allowlisting). Reticulum path dependencies are pinned
   by commit in CI/release workflows.

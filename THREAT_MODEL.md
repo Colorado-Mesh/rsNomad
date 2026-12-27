@@ -68,7 +68,7 @@ chooses to enable, or replace transport-layer security (provided by Reticulum).
 | CGI / executable pages | Untrusted script code, command injection, environment leakage, runaway process | Off by default (`allow_executable_pages`), Unix-only, runs with host privileges (scripts must be trusted), no shell (direct `Command`), cleared env with sanitized `PATH`, ~10 s timeout with process-group kill, stdout capped to page limit, stderr discarded. Not an OS sandbox; isolation requires external controls |
 | Announce | Oversized/untrusted display name | UTF-8 name capped at 256 bytes, sanitized Micron text interpolation (128 chars); announces stamped by rsReticulum |
 | Embedded content in errors | Markup injection in Micron | `micron::sanitize_micron_text` escapes/removes control and Micron-active characters before interpolation |
-| Dependencies | Vulnerable crates, unexpected licenses | `Cargo.lock` committed, `cargo audit` + `cargo deny` in CI, Dependabot updates, non-exploitable advisories documented in `VEX.md` |
+| Dependencies | Vulnerable crates, unexpected licenses | `Cargo.lock` committed, `cargo audit` + `cargo deny` in CI, reviewed manual dependency updates, non-exploitable advisories documented in `VEX.md` |
 | Source/release supply chain | Malicious commits, leaked secrets, tampered artifacts | DCO sign-off, required CI checks, CodeQL, gitleaks secret scan, SPDX headers, SHA-256 checksums, CycloneDX SBOM, GitHub OIDC build-provenance attestations |
 
 ## Secure design principles applied
