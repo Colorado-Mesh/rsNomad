@@ -8,3 +8,5 @@
 pro:
 
 -regressions/
+/fuzz/target/
+/fuzz/artifacts/

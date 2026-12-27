@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Error types for Nomad page/file hosting.
 
 use thiserror::Error;

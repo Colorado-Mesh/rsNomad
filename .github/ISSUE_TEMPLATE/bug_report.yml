@@ -1,0 +1,61 @@
+name: Bug report
+description: Report incorrect behavior or a regression in rsNomad
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. Follow
+        [SECURITY.md](https://github.com/Colorado-Mesh/rsNomad/blob/main/SECURITY.md)
+        and use GitHub private vulnerability reporting instead.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Minimal steps, request/page content, or code snippet that reproduces the issue.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: rsNomad version or commit
+      placeholder: "v0.1.0 or commit SHA"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Rust version, and how rsNomad is embedded (e.g. mesh-client sidecar)
+      placeholder: "macOS 15 / Rust 1.89 / mesh-client"
+    validations:
+      required: true
+
+  - type: input
+    id: peer
+    attributes:
+      label: Peer / compatibility target
+      description: NomadNet or client version and Reticulum setup used by the remote peer
+      placeholder: "NomadNet 1.5.2, Reticulum 1.6.2"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traces
+      description: Relevant tracing output. Redact identities, paths, and secrets.
+      render: text

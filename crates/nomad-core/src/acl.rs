@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! `.allowed` companion-file ACL (NomadNet 1.4.1 `request_allowed` parity).
 
 use std::path::Path;

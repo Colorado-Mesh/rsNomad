@@ -41,13 +41,16 @@ organization later with minimal churn.
 ## Contents
 
 - [Build It](#build-it)
+- [Testing and Lint](#testing-and-lint)
 - [Library Usage](#library-usage)
 - [Storage Layout](#storage-layout)
 - [Protocol Notes](#protocol-notes)
 - [Feature Status](#feature-status)
 - [Compatibility Notes](#compatibility-notes)
 - [Roadmap](#roadmap)
+- [Security](#security)
 - [Contributing](#contributing)
+- [Project Documentation](#project-documentation)
 - [License](#license)
 
 ## Build It
@@ -112,6 +115,25 @@ cd rsNomad
 cargo build --release
 cargo test --workspace
 ```
+
+## Testing and Lint
+
+Run the checks locally from the rsNomad checkout:
+
+```bash
+cargo fmt -p nomad-core -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo deny check          # advisories, licenses, bans, sources
+scripts/check-spdx.sh     # SPDX license headers
+cargo llvm-cov --workspace --locked --summary-only   # optional coverage
+cargo doc -p nomad-core --no-deps --open
+```
+
+CI runs these across Linux, macOS, and Windows, plus CodeQL analysis, secret
+scanning, DCO sign-off checks, and short fuzz smoke runs (see
+[CONTRIBUTING.md](CONTRIBUTING.md)). Releases are verified with `SHA256SUMS`,
+`gh attestation verify`, and the SBOM as described in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Library Usage
 
@@ -312,13 +334,38 @@ Application-layer CMS, chat rooms, forums, LXMF image/file attachments, Micron
 rendering, and **browser** image/page caches belong in clients such as
 mesh-client / rsLXMF, not in this protocol crate.
 
+## Security
+
+Report vulnerabilities privately via GitHub Security Advisories on
+[Colorado-Mesh/rsNomad](https://github.com/Colorado-Mesh/rsNomad/security) — do not
+open public issues for security problems. See [SECURITY.md](SECURITY.md) for the
+reporting process, response expectations, and supported versions, and
+[THREAT_MODEL.md](THREAT_MODEL.md) for what rsNomad does and does not protect against.
+
 ## Contributing
 
 Python NomadNet and Reticulum remain the reference implementations. Prefer
 matching their on-wire behavior unless an intentional difference is documented.
 
 Issues and pull requests are welcome on
-[Colorado-Mesh/rsNomad](https://github.com/Colorado-Mesh/rsNomad).
+[Colorado-Mesh/rsNomad](https://github.com/Colorado-Mesh/rsNomad). Contributions must
+follow the coding standards in [CONTRIBUTING.md](CONTRIBUTING.md), include tests for
+behavior changes, and be signed off with `git commit -s` (DCO). All participants are
+expected to follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Project Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — high-level design, actors, request flow, external interfaces
+- [THREAT_MODEL.md](THREAT_MODEL.md) — security requirements, trust boundaries, mitigations, residual risks
+- [SECURITY.md](SECURITY.md) — vulnerability reporting and remediation policy
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, coding standards, tests, review process
+- [GOVERNANCE.md](GOVERNANCE.md) — roles, decision making, access continuity
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations
+- [SUPPORT.md](SUPPORT.md) — support scope, supported versions, dependency policy
+- [ROADMAP.md](ROADMAP.md) — current and planned work
+- [CHANGELOG.md](CHANGELOG.md) — release notes and notable changes
+- [VEX.md](VEX.md) — non-exploitable dependency advisory statements
+- [docs/RELEASE.md](docs/RELEASE.md) — release process, artifacts, verification
 
 ## License
 

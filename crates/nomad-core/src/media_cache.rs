@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Host media conversion cache (`converted_node` analogue).
 //!
 //! Prefer in-memory LRU. Disk storage is opt-in via an embedder-owned root —
@@ -137,14 +140,14 @@ impl MediaCache {
         self.memory.clear();
         self.order.clear();
         self.total_bytes = 0;
-        if let Some(root) = &self.config.disk_root {
-            if root.is_dir() {
-                for entry in fs::read_dir(root)? {
-                    let entry = entry?;
-                    let path = entry.path();
-                    if path.is_file() {
-                        fs::remove_file(&path)?;
-                    }
+        if let Some(root) = &self.config.disk_root
+            && root.is_dir()
+        {
+            for entry in fs::read_dir(root)? {
+                let entry = entry?;
+                let path = entry.path();
+                if path.is_file() {
+                    fs::remove_file(&path)?;
                 }
             }
         }
@@ -286,6 +289,8 @@ fn filetime_set(path: &Path, at: SystemTime) -> std::io::Result<()> {
         use std::os::unix::ffi::OsStrExt;
         let c_path = std::ffi::CString::new(path.as_os_str().as_bytes())
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+        // SAFETY: `c_path` is a NUL-terminated CString that outlives this call,
+        // and `times` is a valid two-element array of `timeval` values.
         let rc = unsafe { libc::utimes(c_path.as_ptr(), times.as_ptr()) };
         if rc != 0 {
             return Err(std::io::Error::last_os_error());

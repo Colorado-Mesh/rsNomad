@@ -1,0 +1,60 @@
+# cargo-deny configuration. Checked in CI on every push/PR and on a schedule.
+# See VEX.md for non-exploitable advisory justifications.
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # RUSTSEC-2026-0620: curve25519-dalek 4.1.3 scalar multiplication bug in the
+    # AVX-512 backend. Enabled only on nightly with avx512ifma/avx512vl; CI and
+    # released builds use stable Rust, and x25519 (Reticulum links) is unaffected.
+    # Remove once rsReticulum moves to curve25519-dalek >= 5.1.0. See VEX.md.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 nightly-only backend; x25519 unaffected" },
+]
+
+[licenses]
+version = 2
+
+# Permissive licenses compatible with AGPL-3.0-or-later distribution, plus the
+# project's own license.
+allow = [
+    "0BSD",
+    "AGPL-3.0-or-later",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "bzip2-1.0.6",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+# Sibling rsReticulum path crates are publish = false and carry a license file
+# rather than an SPDX expression; ignore private packages for license checks.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+# Path dependencies are local checkouts, never published.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

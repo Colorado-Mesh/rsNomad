@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/Colorado-Mesh/rsNomad/security/advisories/new
+    about: Do not open a public issue for security vulnerabilities. See SECURITY.md.
+  - name: Read the documentation
+    url: https://github.com/Colorado-Mesh/rsNomad#readme
+    about: Build instructions, usage, compatibility notes, and architecture.

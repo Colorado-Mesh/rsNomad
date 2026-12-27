@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Minimal Micron helpers for default and error pages.
 
 /// Max characters kept when interpolating operator-controlled text into Micron.

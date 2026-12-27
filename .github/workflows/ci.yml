@@ -6,6 +6,10 @@ name: CI
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Weekly run catches newly published advisories and fuzz regressions.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,14 +30,16 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           path: rsNomad
-      - uses: actions/checkout@v5
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ratspeak/rsReticulum
           ref: ${{ env.RSRETICULUM_REF }}
           path: rsReticulum
+          persist-credentials: false
       # stable
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
       # v2
@@ -51,14 +57,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           path: rsNomad
-      - uses: actions/checkout@v5
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ratspeak/rsReticulum
           ref: ${{ env.RSRETICULUM_REF }}
           path: rsReticulum
+          persist-credentials: false
       # stable
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
         with:
@@ -74,26 +82,140 @@ jobs:
         working-directory: rsNomad
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
         working-directory: rsNomad
+      - run: scripts/check-spdx.sh
+        working-directory: rsNomad
+      - name: Check rustdoc builds without warnings
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p nomad-core --no-deps --locked
+        working-directory: rsNomad
+
+  deny:
+    name: Deny (advisories, licenses, bans, sources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: rsNomad
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ratspeak/rsReticulum
+          ref: ${{ env.RSRETICULUM_REF }}
+          path: rsReticulum
+          persist-credentials: false
+      # stable
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+      # v2
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: rsNomad -> target
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny check
+        working-directory: rsNomad
 
   audit:
     name: Audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           path: rsNomad
-      - uses: actions/checkout@v5
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ratspeak/rsReticulum
           ref: ${{ env.RSRETICULUM_REF }}
           path: rsReticulum
+          persist-credentials: false
       # stable
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+      # v2
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
         with:
           workspaces: rsNomad -> target
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit
         working-directory: rsNomad
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: rsNomad
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ratspeak/rsReticulum
+          ref: ${{ env.RSRETICULUM_REF }}
+          path: rsReticulum
+          persist-credentials: false
+      # stable
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          components: llvm-tools-preview
+      # v2
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: rsNomad -> target
+          cache-bin: true
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y pkg-config
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+      # Baseline is ~84% lines/regions locally; floor prevents regressions.
+      - name: Measure coverage
+        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info --fail-under-lines 80 --fail-under-regions 80
+        working-directory: rsNomad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-lcov
+          path: rsNomad/lcov.info
+          if-no-files-found: error
+
+  fuzz-smoke:
+    name: Fuzz smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: rsNomad
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ratspeak/rsReticulum
+          ref: ${{ env.RSRETICULUM_REF }}
+          path: rsReticulum
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          toolchain: nightly
+      # v2
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: rsNomad -> target
+          cache-bin: true
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y pkg-config
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Build fuzz targets
+        run: cargo +nightly fuzz build
+        working-directory: rsNomad/fuzz
+      - name: Short fuzz smoke runs
+        working-directory: rsNomad/fuzz
+        run: |
+          set -euo pipefail
+          for target in decode_request_fields decode_media_request normalize_routes micron_sanitize convert_media; do
+            echo "::group::fuzz $target"
+            cargo +nightly fuzz run "$target" -- -max_total_time=20 -rss_limit_mb=4096
+            echo "::endgroup::"
+          done

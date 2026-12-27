@@ -24,8 +24,44 @@ env:
   RSNOMAD_RSRETICULUM_REF: ab56eac998d02d86fa5b0dab75bc786767972120
 
 jobs:
+  validate:
+    name: Validate tag and version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          path: rsNomad
+          persist-credentials: false
+      - name: Check tag format and Cargo version match
+        working-directory: rsNomad
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "invalid release tag: $tag (expected vMAJOR.MINOR.PATCH)" >&2
+            exit 1
+          fi
+          version=$(awk '/^\[workspace.package\]/{f=1;next} /^\[/{f=0} f && /^version *=/{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)
+          if [ -z "$version" ]; then
+            echo "could not read [workspace.package] version" >&2
+            exit 1
+          fi
+          if [ "v$version" != "$tag" ]; then
+            echo "tag $tag does not match workspace version $version" >&2
+            exit 1
+          fi
+          lock_version=$(awk '/^name = "nomad-core"$/{f=1;next} f && /^version = /{gsub(/"/,"",$3); print $3; exit}' Cargo.lock)
+          if [ "$lock_version" != "$version" ]; then
+            echo "Cargo.lock nomad-core version $lock_version does not match $version" >&2
+            exit 1
+          fi
+          echo "release $tag matches workspace version $version"
+
   build:
     name: Build ${{ matrix.artifact_suffix }}
+    needs: validate
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -43,16 +79,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       ARCHIVE_NAME: rsNomad-${{ github.event.inputs.tag_name || github.ref_name }}-${{ matrix.artifact_suffix }}
+      # Remap absolute paths so archives don't embed runner-specific directories.
+      RUSTFLAGS: >-
+        --remap-path-prefix=${{ github.workspace }}/rsNomad=/build/rsNomad
+        --remap-path-prefix=${{ github.workspace }}/rsReticulum=/build/rsReticulum
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.RELEASE_TAG }}
           path: rsNomad
-      - uses: actions/checkout@v5
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ratspeak/rsReticulum
           ref: ${{ env.RSNOMAD_RSRETICULUM_REF }}
           path: rsReticulum
+          persist-credentials: false
       # stable
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
       # v2
@@ -64,14 +106,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y pkg-config
       - name: Build release library
         working-directory: rsNomad
-        run: cargo build --workspace --release
+        run: cargo build --workspace --release --locked
       - name: Stage archive contents
         shell: bash
         working-directory: rsNomad
         run: |
           set -euo pipefail
           mkdir -p "dist/${PACKAGE_ROOT}"
-          cp README.md LICENSE "dist/${PACKAGE_ROOT}/"
+          cp README.md LICENSE CHANGELOG.md "dist/${PACKAGE_ROOT}/"
           cp -R crates "dist/${PACKAGE_ROOT}/"
           cp Cargo.toml Cargo.lock "dist/${PACKAGE_ROOT}/" 2>/dev/null || cp Cargo.toml "dist/${PACKAGE_ROOT}/"
       - name: Create tar archive
@@ -84,7 +126,7 @@ jobs:
         shell: pwsh
         working-directory: rsNomad
         run: Compress-Archive -Path "dist/${env:PACKAGE_ROOT}" -DestinationPath "${env:ARCHIVE_NAME}.zip" -Force
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ env.ARCHIVE_NAME }}
           path: |
@@ -92,19 +134,87 @@ jobs:
             rsNomad/*.zip
           if-no-files-found: error
 
+  sbom:
+    name: Generate SBOM
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          path: rsNomad
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ratspeak/rsReticulum
+          ref: ${{ env.RSNOMAD_RSRETICULUM_REF }}
+          path: rsReticulum
+          persist-credentials: false
+      # stable
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+      # v2
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: rsNomad -> target
+          cache-bin: true
+      - name: Install cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: Generate CycloneDX SBOM
+        working-directory: rsNomad
+        run: |
+          set -euo pipefail
+          cargo cyclonedx --format json --spec-version 1.5 \
+            --manifest-path crates/nomad-core/Cargo.toml \
+            --override-filename rsNomad-sbom
+          mkdir -p dist
+          sbom=$(find crates -name '*rsNomad-sbom*.json' -print -quit)
+          if [ -z "$sbom" ]; then
+            echo "SBOM file not found" >&2
+            exit 1
+          fi
+          cp "$sbom" "dist/rsNomad-${RELEASE_TAG}-sbom.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sbom
+          path: rsNomad/dist/rsNomad-*-sbom.cdx.json
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [build, sbom]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          path: rsNomad
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: artifacts
+      - name: Assemble release assets and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find artifacts -type f -exec cp {} release/ \;
+          cp rsNomad/LICENSE rsNomad/README.md release/
+          (cd release && sha256sum ./* > SHA256SUMS)
+          ls -l release
+          cat release/SHA256SUMS
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.zip
       # v2
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          files: artifacts/**/*
+          files: release/*
           generate_release_notes: true

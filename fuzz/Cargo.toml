@@ -1,0 +1,47 @@
+[package]
+name = "nomad-core-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+nomad-core = { path = "../crates/nomad-core" }
+
+[[bin]]
+name = "decode_request_fields"
+path = "fuzz_targets/decode_request_fields.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_media_request"
+path = "fuzz_targets/decode_media_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "normalize_routes"
+path = "fuzz_targets/normalize_routes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "micron_sanitize"
+path = "fuzz_targets/micron_sanitize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "convert_media"
+path = "fuzz_targets/convert_media.rs"
+test = false
+doc = false
+bench = false

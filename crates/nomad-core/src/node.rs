@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Live Nomad node: register destination, serve pages/files, announce.
 //!
 //! The LinkManager request handler is invoked synchronously on the link event
@@ -118,7 +121,7 @@ pub struct NomadServeStats {
     pub last_request_ms: Option<u64>,
     /// Different identities that identified themselves to this node since it
     /// started (a visitor who doesn't identify can't be told apart). Stops
-    /// growing at [`MAX_TRACKED_VISITORS`].
+    /// growing at `MAX_TRACKED_VISITORS`.
     #[serde(default)]
     pub visitors: u64,
 }
@@ -143,12 +146,12 @@ impl RouteTable {
     /// Adds a route by its path hash, and fails if a different route has the same hash.
     fn register(&mut self, route: String) -> Result<(), NomadError> {
         let hash = path_hash(&route);
-        if let Some(existing) = self.by_hash.get(&hash) {
-            if existing != &route {
-                return Err(NomadError::message(format!(
-                    "route hash collision between {existing} and {route}"
-                )));
-            }
+        if let Some(existing) = self.by_hash.get(&hash)
+            && existing != &route
+        {
+            return Err(NomadError::message(format!(
+                "route hash collision between {existing} and {route}"
+            )));
         }
         self.by_hash.insert(hash, route);
         Ok(())
@@ -291,10 +294,10 @@ impl NomadServeStatsInner {
 
     /// Remember a visitor who identified (up to the cap).
     fn note_visitor(&self, identity: &Identity) {
-        if let Ok(mut set) = self.visitors.lock() {
-            if set.len() < MAX_TRACKED_VISITORS {
-                set.insert(identity.hash);
-            }
+        if let Ok(mut set) = self.visitors.lock()
+            && set.len() < MAX_TRACKED_VISITORS
+        {
+            set.insert(identity.hash);
         }
     }
 }
@@ -439,10 +442,10 @@ impl NomadNode {
             _link_task: Some(link_task),
             _announce_task: announce_task,
         };
-        if config.announce_at_start {
-            if let Err(e) = node.announce_now().await {
-                tracing::warn!(error = %e, "nomad startup announce failed");
-            }
+        if config.announce_at_start
+            && let Err(e) = node.announce_now().await
+        {
+            tracing::warn!(error = %e, "nomad startup announce failed");
         }
         Ok(node)
     }

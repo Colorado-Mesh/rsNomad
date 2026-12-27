@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Encode and decode NomadNet link request payloads.
 //!
 //! Covers form `field_*` / `var_*` MessagePack maps and the `/media` request
@@ -102,6 +105,13 @@ pub fn decode_request_fields(data: &[u8]) -> Result<NomadRequestFields, NomadErr
         }
         out.fields.insert(k, v);
     }
+    debug_assert!(out.fields.len() <= MAX_REQUEST_FIELDS);
+    debug_assert!(
+        out.fields
+            .iter()
+            .all(|(k, v)| k.len() <= MAX_REQUEST_FIELD_KEY_BYTES
+                && v.len() <= MAX_REQUEST_FIELD_VALUE_BYTES)
+    );
     Ok(out)
 }
 

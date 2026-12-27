@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Build and send `nomadnetwork.node` announces with UTF-8 display-name app data.
 //!
 //! Production announces go through rsReticulum's destination stamper so they

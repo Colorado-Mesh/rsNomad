@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Path normalization and safe resolution for Nomad `/page/` and `/file/` routes.
 
 use std::fs;
@@ -145,6 +148,11 @@ pub fn validate_content_relative_path(rel: &str) -> Result<(), NomadError> {
             _ => return Err(NomadError::PathTraversal),
         }
     }
+    debug_assert!(components <= MAX_PATH_COMPONENTS);
+    debug_assert!(!Path::new(rel).components().any(|c| matches!(
+        c,
+        Component::ParentDir | Component::RootDir | Component::Prefix(_)
+    )));
     Ok(())
 }
 
@@ -181,13 +189,13 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
         }
         return Ok(canon);
     }
-    if let Some(parent) = cur.parent() {
-        if parent.exists() {
-            reject_if_symlink(parent)?;
-            let parent_canon = parent.canonicalize().map_err(NomadError::Io)?;
-            if !parent_canon.starts_with(&root_canon) {
-                return Err(NomadError::PathTraversal);
-            }
+    if let Some(parent) = cur.parent()
+        && parent.exists()
+    {
+        reject_if_symlink(parent)?;
+        let parent_canon = parent.canonicalize().map_err(NomadError::Io)?;
+        if !parent_canon.starts_with(&root_canon) {
+            return Err(NomadError::PathTraversal);
         }
     }
     Ok(cur)

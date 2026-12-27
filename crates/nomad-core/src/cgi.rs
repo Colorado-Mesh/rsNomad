@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Opt-in sandboxed CGI for executable pages / `.allowed` scripts (Unix).
 
 use std::collections::BTreeMap;
