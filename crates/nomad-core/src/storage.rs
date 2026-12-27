@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Filesystem content store for Nomad `pages/` and `files/` directories.
 //!
 //! Content directories are trusted local storage: operators must ensure they are

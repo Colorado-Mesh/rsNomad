@@ -1,0 +1,11 @@
+* @rinchen @zevaryx
+
+# Security-sensitive areas
+/.github/ @rinchen @zevaryx
+/SECURITY.md @rinchen @zevaryx
+/THREAT_MODEL.md @rinchen @zevaryx
+crates/nomad-core/src/paths.rs @rinchen @zevaryx
+crates/nomad-core/src/acl.rs @rinchen @zevaryx
+crates/nomad-core/src/cgi.rs @rinchen @zevaryx
+crates/nomad-core/src/request.rs @rinchen @zevaryx
+crates/nomad-core/src/node.rs @rinchen @zevaryx

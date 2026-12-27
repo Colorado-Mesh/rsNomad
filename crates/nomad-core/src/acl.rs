@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! `.allowed` companion-file ACL (NomadNet 1.4.1 `request_allowed` parity).
 
 use std::path::Path;
@@ -23,9 +26,10 @@ pub enum AclDecision {
 /// - Missing companion → allow.
 /// - Static companion: lines of exactly 32 hex chars (whitespace trimmed) are
 ///   16-byte identity hashes; allow iff `remote_identity.hash` is listed.
-/// - Executable companion: when `allow_executable` is true (Unix), run under
-///   the CGI sandbox and parse stdout as the list; otherwise read as a static
-///   file even if the execute bit is set.
+/// - Executable companion: when `allow_executable` is true (Unix), run with
+///   the hardened CGI runner (host privileges; trusted scripts only) and parse
+///   stdout as the list; otherwise read as a static file even if the execute
+///   bit is set.
 pub fn request_allowed(
     resource_path: &Path,
     remote_identity: Option<&Identity>,

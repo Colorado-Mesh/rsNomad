@@ -1,4 +1,11 @@
-//! Opt-in sandboxed CGI for executable pages / `.allowed` scripts (Unix).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
+//! Opt-in hardened CGI runner for executable pages / `.allowed` scripts (Unix).
+//!
+//! Scripts run with the host process's privileges and must be trusted operator
+//! content. Clearing the environment, timeouts, and output caps are hardening,
+//! not a sandbox; isolating untrusted scripts requires external controls.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -13,12 +20,12 @@ use crate::error::NomadError;
 /// Wall-clock timeout for CGI / executable allowlist scripts.
 pub const CGI_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Minimal PATH for sandboxed scripts (never inherit the full parent env).
+/// Minimal PATH for hardened scripts (never inherit the full parent env).
 pub const SANITIZED_PATH: &str = "/usr/bin:/bin";
 
 /// How scripts run: the `PATH` they see and how long they may take.
 ///
-/// The default is the sandboxed `PATH` and [`CGI_TIMEOUT`]. NomadNet gives a
+/// The default is the sanitized `PATH` and [`CGI_TIMEOUT`]. NomadNet gives a
 /// script the host's own `PATH` and waits for it, so a node that wants that
 /// (for `#!/usr/bin/env python3` from Homebrew, pyenv or a venv) sets both.
 #[derive(Debug, Clone, PartialEq, Eq)]

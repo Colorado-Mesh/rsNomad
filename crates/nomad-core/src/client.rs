@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Client-side Nomad Link request helpers (path hashes, bodies, timeouts).
 //!
 //! These do **not** open Links or render Micron — embedders (mesh-client sidecar)

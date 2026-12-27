@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest new functionality or an improvement
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security vulnerabilities must be reported privately per
+        [SECURITY.md](https://github.com/Colorado-Mesh/rsNomad/blob/main/SECURITY.md).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem would this solve? Who is it for?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior/API you would like, and alternatives considered.
+
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and security impact
+      description: Does this affect NomadNet 1.5.2 interop, the public API, ACLs, CGI, or trust boundaries?
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This belongs in the nomad-core protocol/hosting layer (not a client UI concern)
+        - label: I can help implement or test this

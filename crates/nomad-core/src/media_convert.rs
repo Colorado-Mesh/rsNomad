@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Host `/media` image conversion (NomadNet 1.4.3 `Node.convert_media_to_webp`).
 
 use std::io::Cursor;

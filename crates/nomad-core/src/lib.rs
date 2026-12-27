@@ -1,8 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) rsNomad contributors
+
 //! Nomad Network page/file hosting for Reticulum (`rsReticulum`).
 //!
 //! This crate implements the NomadNet application protocol over Reticulum Link
 //! request/response (aspect `nomadnetwork.node`). It is not a fork of Python
-//! NomadNet and is not the source-of-truth implementation.
+//! NomadNet and is not the source-of-truth implementation. Python NomadNet
+//! 1.5.2 is the compatibility target.
+//!
+//! # External interface
+//!
+//! - [`NomadNode`] registers the `nomadnetwork.node` destination, installs a
+//!   Link request handler, and serves routes from a [`NomadContentStore`].
+//! - `/page/...` returns Micron page bytes (or a 404 page). `/file/...`
+//!   returns file bytes as a plain Reply with no filename metadata; clients
+//!   derive the filename from the request path. `/media` returns a response
+//!   Resource (`ReplyFile`) with basename metadata and serves native WebP or
+//!   converts other image formats to WebP.
+//! - [`build_page_request`], [`build_file_request`], and
+//!   [`build_media_request`] build matching LINKREQUEST bodies without doing
+//!   Link I/O. [`decode_request_fields`] / [`decode_media_request`] and the
+//!   `encode_*` counterparts cover MessagePack form and media payloads.
+//! - Optional `.allowed` companion files restrict access to listed identity
+//!   hashes; opt-in executable pages and CGI companions run in a cleared
+//!   environment (Unix only, default off) with host privileges and must be
+//!   trusted operator content — this is hardening, not a sandbox.
+//! - Announces carry the display name (raw UTF-8, [`MAX_ANNOUNCE_NAME_BYTES`])
+//!   via rsReticulum's destination stamper.
+//!
+//! # Security invariants
+//!
+//! - Content paths are validated and resolved under their roots without
+//!   following symlink components; `..`, absolute escapes, NUL, backslash, and
+//!   control characters are rejected.
+//! - Remote inputs are bounded: request bodies, field counts/keys/values,
+//!   MessagePack nesting depth, path length/components, page/file sizes, and
+//!   media cache entries. Request handling is subject to an in-flight budget
+//!   and a fixed-window rate limit.
+//! - ACL checks run before CGI. CGI is opt-in, Unix-only, invoked without a
+//!   shell, with a cleared/sanitized environment, a timeout, and bounded stdout.
+//! - Content directories are trusted local storage; see the repository
+//!   `THREAT_MODEL.md` for assets, trust boundaries, and residual risks.
+//! - Cryptography is delegated to rsReticulum / `rns-crypto`. This crate
+//!   implements no cryptographic primitives and stores no passwords.
+//!
+//! # Module map
+//!
+//! `paths` route/path normalization and hashing, `storage` filesystem content
+//! roots, `request` MessagePack payloads, `micron` page helpers, `acl` identity
+//! allowlists, `cgi` opt-in executable pages, `media_convert` and `media_cache`
+//! image conversion and caching, `client` request builder helpers, `announce`
+//! announce packets, `node` the live node, and `error` error types.
+//!
+//! # Repository documentation
+//!
+//! The repository root also carries `README.md`, `ARCHITECTURE.md`,
+//! `THREAT_MODEL.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, and
+//! `docs/RELEASE.md`.
+
+#![forbid(unsafe_op_in_unsafe_fn)]
 
 mod acl;
 mod announce;
