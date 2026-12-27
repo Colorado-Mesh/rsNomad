@@ -139,8 +139,9 @@ cargo doc -p nomad-core --no-deps --open
 
 CI runs the test job on Linux, macOS, and Windows. Formatting, Clippy, rustdoc,
 `cargo deny`, `cargo audit`, coverage, and fuzz smoke jobs currently run on Linux
-only; CodeQL analysis, secret scanning, and DCO sign-off checks are separate
-workflows (see [CONTRIBUTING.md](CONTRIBUTING.md)). Releases are verified with
+only. CodeQL analysis runs via the repository's GitHub-managed default setup;
+secret scanning and DCO sign-off checks run as separate workflows (see
+[CONTRIBUTING.md](CONTRIBUTING.md)). Releases are verified with
 `SHA256SUMS`, `gh attestation verify`, and the SBOM as described in
 [docs/RELEASE.md](docs/RELEASE.md).
 
