@@ -16,13 +16,17 @@ expected to:
   panicking, or exhausting memory;
 - treat remote peers as untrusted and the local content directories as trusted
   operator-managed storage;
-- keep optional CGI/executable pages disabled by default and sandboxed when enabled;
+- keep optional CGI/executable pages disabled by default; when enabled, run them
+  as server-side scripts with the host process's privileges and user account, so
+  scripts must be trusted operator content. Clearing the environment, timeouts,
+  and output caps are hardening, not a security sandbox; isolating untrusted
+  scripts requires external controls (separate OS user, container, or similar);
 - delegate cryptography and transport identity to rsReticulum/`rns-crypto`.
 
 It does **not** promise to: protect content from a local user who can write to the
 content directories, provide authorization beyond identity-hash allowlists, protect
-against a compromised host or dependency, or replace transport-layer security
-(provided by Reticulum).
+against a compromised host or dependency, sandbox CGI scripts that the operator
+chooses to enable, or replace transport-layer security (provided by Reticulum).
 
 ## Assets
 
@@ -59,9 +63,9 @@ against a compromised host or dependency, or replace transport-layer security
 | Request decoding | Deeply nested or huge MessagePack, memory exhaustion | Body size cap (64 KiB), field count cap (64), key/value size caps, decode depth cap (8), non-map/invalid input yields empty/error |
 | Page/file serving | Oversized reads / resource exhaustion | Default page cap 512 KiB, file/media cap 32 MiB, bounded synchronous reads, fixed list cap (10,000 entries) |
 | Concurrency | Request floods, slow handlers | In-flight request budget (default 8) and fixed-window rate limit (default 60 / 10 s); handler performs bounded work on the link event loop |
-| Media | Decompression bombs, CPU/memory spikes, cache poisoning, cache path escape | Size cap from storage, image crate decode + dimension/quality caps (max 1200 px, quality 85), native WebP passthrough, cache keyed by source SHA-256+params, LRU limits (256 entries / 192 MiB), disk root must be embedder-owned and never under content roots |
+| Media | Decompression bombs, CPU/memory spikes, cache poisoning, cache path escape | Input size capped by storage limit (32 MiB default); conversion downscales output to a configurable max dimension (default 1200 px, 0 disables downscaling) with configurable quality (default 85); native WebP bypasses conversion; cache keyed by source SHA-256+params, LRU limits (256 entries / 192 MiB), disk root must be embedder-owned and never under content roots. No separate decoder allocation cap is enforced beyond the encoded input size limit |
 | ACL `.allowed` | Unauthorized disclosure, allowlist file exposure | Parsed as 32-hex identity hashes; missing companion allows; paths ending `.allowed` blocked; ACL evaluated before serving or CGI |
-| CGI / executable pages | Command injection, environment leakage, runaway process | Off by default (`allow_executable_pages`), Unix-only, no shell (direct `Command`), cleared env with sanitized `PATH`, ~10 s timeout with process-group kill, stdout capped to page limit, stderr discarded |
+| CGI / executable pages | Untrusted script code, command injection, environment leakage, runaway process | Off by default (`allow_executable_pages`), Unix-only, runs with host privileges (scripts must be trusted), no shell (direct `Command`), cleared env with sanitized `PATH`, ~10 s timeout with process-group kill, stdout capped to page limit, stderr discarded. Not an OS sandbox; isolation requires external controls |
 | Announce | Oversized/untrusted display name | UTF-8 name capped at 256 bytes, sanitized Micron text interpolation (128 chars); announces stamped by rsReticulum |
 | Embedded content in errors | Markup injection in Micron | `micron::sanitize_micron_text` escapes/removes control and Micron-active characters before interpolation |
 | Dependencies | Vulnerable crates, unexpected licenses | `Cargo.lock` committed, `cargo audit` + `cargo deny` in CI, Dependabot updates, non-exploitable advisories documented in `VEX.md` |
@@ -89,7 +93,11 @@ against a compromised host or dependency, or replace transport-layer security
   attacker with filesystem write access can alter served content and the cache.
 - Hard links inside the same volume are treated as ordinary content (not rejected).
 - CGI is intentionally powerful: enabling `allow_executable_pages` executes local
-  executable content. Operators are responsible for what they place in `pages/`.
+  executable content with the host process's privileges. The runner is hardened
+  (cleared environment, timeout, output cap) but is not a sandbox; scripts must be
+  trusted, and isolating untrusted scripts requires external controls such as a
+  dedicated OS user or container. Operators are responsible for what they place in
+  `pages/`.
 - Media conversion depends on the `image` crate's decoders; vulnerabilities there are
   dependency advisories tracked by `cargo audit`/`cargo deny`.
 - Reticulum Link encryption, identity handling, and stamping are provided by

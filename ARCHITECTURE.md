@@ -21,7 +21,7 @@ for remote content belong in clients such as mesh-client.
 |  paths.rs      route normalization, path hashing, safe resolve    |
 |  storage.rs    NomadContentStore under pages/ and files/          |
 |  acl.rs        .allowed identity allowlists                       |
-|  cgi.rs        opt-in sandboxed executable pages (Unix)           |
+|  cgi.rs        opt-in hardened executable pages (Unix, host privs) |
 |  micron.rs     default/404/not-allowed pages, text sanitization   |
 |  request.rs    MessagePack form + /media payload codecs           |
 |  media_convert.rs  PNG/JPG/GIF/BMP/TIFF -> WebP conversion        |
@@ -41,7 +41,7 @@ for remote content belong in clients such as mesh-client.
 | Remote NomadNet / MeshChat peer | Opens a Reticulum Link to `nomadnetwork.node`, requests `/page/...`, `/file/...`, `/media`, submits form bodies, receives replies/resources |
 | Embedder / host process | Constructs `NomadContentStore`, spawns `NomadNode`, writes/reads content, reloads routes after CRUD, clears media cache, builds client requests with the helper functions |
 | Nomad node (`NomadNode`) | Handles Link requests synchronously on the link event loop, serves content, applies ACLs, optionally runs CGI, converts and caches media, sends announces |
-| CGI child process (opt-in) | Runs an executable page or `.allowed` script in a cleared environment; reads request context from env, writes response to stdout |
+| CGI child process (opt-in) | Runs an executable page or `.allowed` script with the host process's privileges (scripts must be trusted; not a sandbox) in a cleared environment; reads request context from env, writes response to stdout. Isolation requires external controls such as a separate OS user or container |
 
 ## Request flow
 
@@ -52,12 +52,16 @@ for remote content belong in clients such as mesh-client.
    hashes do not rescan the filesystem (callers invoke `reload_routes()` after CRUD).
 4. For `/page/...` and `/file/...`: resolve under the corresponding root without
    following symlinks, check `.allowed` ACL (`acl`), serve static content from
-   `storage` (with size caps) or, when enabled, execute a CGI page (`cgi`).
+   `storage` (with size caps) or, when enabled, execute a CGI page (`cgi`). CGI runs
+   with host privileges and scripts must be trusted; the cleared environment,
+   timeout, and output cap are hardening, not a sandbox.
 5. For `/media`: decode `{path, key}` (`request`), resolve under `pages/`, check ACL,
    serve native WebP or convert to WebP via `media_convert` and cache in `media_cache`.
-6. Replies are Link responses (`Reply` bytes or `ReplyFile` resource with filename
-   metadata). Missing pages return a Micron 404 page; missing files and bad media
-   requests are dropped silently for NomadNet parity.
+6. Replies are Link responses: `/page/...` and `/file/...` bodies are `Reply` bytes
+   (file replies carry no filename metadata), while `/media` returns a `ReplyFile`
+   resource with filename metadata. A missing page or unregistered route returns a
+   Micron 404 page; a previously registered file that has since been removed (and bad
+   `/media` requests) is dropped silently for NomadNet parity.
 7. `announce` builds signed/stamped announces using rsReticulum's destination stamper
    at startup, periodically, and on transport reannounce.
 
@@ -86,7 +90,8 @@ for remote content belong in clients such as mesh-client.
   hard links inside the volume are treated as ordinary content.
 - `.allowed` ACLs gate page/file/media access; ACL is evaluated before CGI.
 - CGI/executable pages are opt-in (`allow_executable_pages`, default false) and
-  Unix-only.
+  Unix-only. They run with the host process's privileges and must be trusted;
+  sandboxing/isolation is not provided and requires external controls.
 - Media cache disk roots are embedder-owned and must never live under `pages/` or
   `files/`.
 - Full threat analysis is in [THREAT_MODEL.md](THREAT_MODEL.md).

@@ -23,6 +23,11 @@ fi
 failed=0
 count=0
 
+if ! commits="$(git log --no-merges --format=$'%H\t%ae' "${base}..${head}")"; then
+    echo "failed to enumerate commits in range ${base}..${head}" >&2
+    exit 1
+fi
+
 while IFS=$'\t' read -r sha email; do
     [ -z "$sha" ] && continue
     count=$((count + 1))
@@ -44,7 +49,7 @@ while IFS=$'\t' read -r sha email; do
         git show -s --format='  subject: %s' "$sha" >&2
         failed=1
     fi
-done < <(git log --no-merges --format=$'%H\t%ae' "${base}..${head}")
+done <<< "$commits"
 
 if [ "$failed" -ne 0 ]; then
     echo >&2

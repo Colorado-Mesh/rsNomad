@@ -129,7 +129,7 @@ is merged. Reviewers check:
 - compatibility with NomadNet/Reticulum behavior;
 - path, ACL, CGI, and input-validation safety;
 - documentation accuracy and no secret leakage;
-- adherence to the coding standards above and `docs/THREAT_MODEL.md`.
+- adherence to the coding standards above and [THREAT_MODEL.md](THREAT_MODEL.md).
 
 Reviews are conducted in the pull request. Address review comments or explain why a
 change is safe before merging; required CI checks must pass.

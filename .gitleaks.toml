@@ -3,6 +3,7 @@ useDefault = true
 
 [allowlist]
 description = "Test fixture cache-key filename used with `let key = ...`, not a credential."
+condition = "AND"
 regexTarget = "line"
 regexes = ['''let key = "k\.q85\.d1200\.webp";''']
 paths = ['''^crates/nomad-core/src/media_cache\.rs$''']

@@ -5,6 +5,12 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+# Discovery errors must fail the check rather than silently scanning a subset.
+find crates fuzz -name '*.rs' -not -path '*/target/*' -print0 > "$tmp"
+
 missing=0
 while IFS= read -r -d '' file; do
     if ! grep -q '^// SPDX-License-Identifier: AGPL-3.0-or-later$' "$file" ||
@@ -12,7 +18,7 @@ while IFS= read -r -d '' file; do
         echo "missing SPDX/copyright header: $file" >&2
         missing=1
     fi
-done < <(find crates fuzz -name '*.rs' -not -path '*/target/*' -print0 2>/dev/null)
+done < "$tmp"
 
 if [ "$missing" -ne 0 ]; then
     echo "Add the SPDX-License-Identifier and Copyright header to the files above." >&2

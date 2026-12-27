@@ -118,6 +118,13 @@ cargo test --workspace
 
 ## Testing and Lint
 
+Install the optional tools at the versions used by CI as needed:
+`cargo install cargo-deny --version 0.22.3 --locked`,
+`cargo install cargo-audit --version 0.23.0 --locked`,
+`cargo install cargo-llvm-cov --version 0.9.4 --locked` with
+`rustup component add llvm-tools-preview`, and
+`cargo install cargo-fuzz --version 0.13.2 --locked`.
+
 Run the checks locally from the rsNomad checkout:
 
 ```bash
@@ -130,10 +137,12 @@ cargo llvm-cov --workspace --locked --summary-only   # optional coverage
 cargo doc -p nomad-core --no-deps --open
 ```
 
-CI runs these across Linux, macOS, and Windows, plus CodeQL analysis, secret
-scanning, DCO sign-off checks, and short fuzz smoke runs (see
-[CONTRIBUTING.md](CONTRIBUTING.md)). Releases are verified with `SHA256SUMS`,
-`gh attestation verify`, and the SBOM as described in [docs/RELEASE.md](docs/RELEASE.md).
+CI runs the test job on Linux, macOS, and Windows. Formatting, Clippy, rustdoc,
+`cargo deny`, `cargo audit`, coverage, and fuzz smoke jobs currently run on Linux
+only; CodeQL analysis, secret scanning, and DCO sign-off checks are separate
+workflows (see [CONTRIBUTING.md](CONTRIBUTING.md)). Releases are verified with
+`SHA256SUMS`, `gh attestation verify`, and the SBOM as described in
+[docs/RELEASE.md](docs/RELEASE.md).
 
 ## Library Usage
 
@@ -235,8 +244,9 @@ file, or media path restricts access to listed identity hashes (32 hex chars
 per line). Missing companion → allow. Paths ending in `.allowed` are never
 served. Deny replies use Micron `not_allowed_page()` for pages/files; media
 denies drop silently. Executable `.allowed` scripts run only when
-`allow_executable_pages` is enabled (same sandbox as CGI); otherwise they are
-read as static lists.
+`allow_executable_pages` is enabled (same hardened CGI runner as executable pages;
+scripts run with host privileges and must be trusted, not a sandbox); otherwise they
+are read as static lists.
 
 **CGI:** when `allow_executable_pages` is true (default **false**), Unix pages
 with the execute bit are run as processes with a cleared environment
@@ -284,8 +294,8 @@ CRUD.
 | `/media` WebP | Exact `/media` route; native WebP + convert PNG/JPG/GIF/BMP/TIFF → WebP |
 | Media conversion cache | In-memory LRU by default; optional embedder disk root; `clear_media_cache` / `clear_media_cache_key` |
 | Client request helpers | `build_*_request`, timeout stages, `reply_file_name` (no Link I/O) |
-| `.allowed` ACL | Static identity-hash lists; optional sandboxed executable companions |
-| CGI pages | Opt-in (`allow_executable_pages`); Unix-only sandbox; default off |
+| `.allowed` ACL | Static identity-hash lists; optional hardened executable companions (not a sandbox) |
+| CGI pages | Opt-in (`allow_executable_pages`); Unix-only hardened runner (host privileges, not a sandbox); default off |
 | Announce | Startup + periodic + transport reannounce with display name |
 | Form payload decode | Helpers + CGI env injection when enabled |
 | Default index | Placeholder Micron page when `index.mu` is missing |
@@ -310,8 +320,9 @@ rsReticulum's destination stamper, so they carry the Reticulum 1.6
 stamp/link-cost extension enforced by 1.6.2 peers. rsNomad does not yet expose
 per-node `link_cost` / `stamp_value` configuration; NomadNet defaults to a link
 cost of 17.8.
-CGI is **opt-in** and sandboxed (cleared env); Python inherits the parent
-environment — an intentional hardening difference.
+CGI is **opt-in** with a cleared env, timeout, and output cap; it runs with
+host privileges and is not a sandbox, so scripts must be trusted. Python inherits
+the parent environment — an intentional hardening difference.
 
 **Embedder contract (mesh-client reticulum sidecar):** call into `nomad-core`
 only. Do not own a sidecar `ImageCache` or create `<content_root>/cache/images/`.

@@ -13,15 +13,18 @@
 //! - [`NomadNode`] registers the `nomadnetwork.node` destination, installs a
 //!   Link request handler, and serves routes from a [`NomadContentStore`].
 //! - `/page/...` returns Micron page bytes (or a 404 page). `/file/...`
-//!   returns a response Resource with filename metadata. `/media` serves
-//!   native WebP or converts other image formats to WebP.
+//!   returns file bytes as a plain Reply with no filename metadata; clients
+//!   derive the filename from the request path. `/media` returns a response
+//!   Resource (`ReplyFile`) with basename metadata and serves native WebP or
+//!   converts other image formats to WebP.
 //! - [`build_page_request`], [`build_file_request`], and
 //!   [`build_media_request`] build matching LINKREQUEST bodies without doing
 //!   Link I/O. [`decode_request_fields`] / [`decode_media_request`] and the
 //!   `encode_*` counterparts cover MessagePack form and media payloads.
 //! - Optional `.allowed` companion files restrict access to listed identity
 //!   hashes; opt-in executable pages and CGI companions run in a cleared
-//!   environment (Unix only, default off).
+//!   environment (Unix only, default off) with host privileges and must be
+//!   trusted operator content — this is hardening, not a sandbox.
 //! - Announces carry the display name (raw UTF-8, [`MAX_ANNOUNCE_NAME_BYTES`])
 //!   via rsReticulum's destination stamper.
 //!

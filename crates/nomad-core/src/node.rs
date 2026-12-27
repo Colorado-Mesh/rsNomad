@@ -68,11 +68,13 @@ pub struct NomadNodeConfig {
     pub announce_interval: Option<Duration>,
     /// Send an announce immediately after spawn.
     pub announce_at_start: bool,
-    /// When true (Unix only), serve `+x` pages via sandboxed CGI and allow
-    /// executable `.allowed` companions. Default off for security.
+    /// When true (Unix only), serve `+x` pages via the hardened CGI runner and
+    /// allow executable `.allowed` companions. Default off for security.
+    /// Scripts run with host privileges and must be trusted; this is not a
+    /// sandbox.
     pub allow_executable_pages: bool,
     /// The `PATH` executable pages are started with. `None` keeps the
-    /// sandboxed `/usr/bin:/bin`; NomadNet passes the host's own.
+    /// sanitized `/usr/bin:/bin`; NomadNet passes the host's own.
     pub script_path: Option<String>,
     /// How long an executable page may run. NomadNet waits without limit;
     /// the default here is 10 seconds. A page runs inside the request

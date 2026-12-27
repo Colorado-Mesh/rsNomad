@@ -47,9 +47,18 @@ And shared assets:
 
 ### Checksums
 
+`SHA256SUMS` lists every release asset, so a plain `sha256sum -c SHA256SUMS`
+requires all of them to be present. To verify only the assets you downloaded
+(ignoring missing ones), or a single archive:
+
 ```bash
-# from the directory containing the downloaded assets
-sha256sum -c SHA256SUMS    # macOS: shasum -a 256 -c SHA256SUMS
+# Linux: verify all downloaded assets, ignoring those not downloaded
+sha256sum --ignore-missing -c SHA256SUMS
+
+# Any platform: verify one archive by filtering its checksum line
+grep 'rsNomad-v0.1.0-linux-x86_64.tar.gz$' SHA256SUMS | sha256sum -c -
+# macOS (shasum):
+grep 'rsNomad-v0.1.0-linux-x86_64.tar.gz$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 ### Authenticity and author identity
@@ -71,15 +80,21 @@ attestations page or via `gh attestation download`.
 
 ### Source and license
 
-Verify the tag/commit in git (`git verify-tag` when tags are signed by maintainers)
-and build from source with the pinned toolchain and locked dependencies:
+Verify the tag/commit in git (`git verify-tag` when tags are signed by maintainers).
+Building from source requires the sibling rsReticulum checkout at the revision pinned
+in `.github/workflows/release.yml` (`RSNOMAD_RSRETICULUM_REF`; currently
+`ab56eac998d02d86fa5b0dab75bc786767972120`), because Cargo resolves the `../rsReticulum`
+path dependencies from the repository root:
 
 ```bash
+git clone https://github.com/ratspeak/rsReticulum ../rsReticulum
+git -C ../rsReticulum checkout ab56eac998d02d86fa5b0dab75bc786767972120
 cargo build --workspace --release --locked
 ```
 
-The `LICENSE` file (AGPL-3.0-or-later) is included in every archive and alongside the
-release assets.
+If a newer release pinned another rsReticulum revision, use the value from
+`RSNOMAD_RSRETICULUM_REF` in that release's workflow file. The `LICENSE` file
+(AGPL-3.0-or-later) is included in every archive and alongside the release assets.
 
 ## Supply-chain and secrets policy
 

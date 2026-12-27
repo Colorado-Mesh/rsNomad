@@ -2,7 +2,7 @@
 
 rsNomad is a library for serving Nomad Network pages, files, and media over Reticulum
 Links. We take reports about its protocol handling, filesystem access, ACLs, CGI
-sandbox, and media conversion seriously.
+execution, and media conversion seriously.
 
 ## Supported versions
 
@@ -67,7 +67,9 @@ the mitigations already in the code are documented in
 - `.allowed` ACLs are enforced before serving or executing content.
 - Executable pages/CGI are opt-in (`allow_executable_pages = false` by default),
   Unix-only, run without a shell, with a cleared environment, a timeout, and capped
-  output.
+  output. They run with the host process's privileges and must be trusted; this
+  hardening is not a sandbox, and isolating untrusted scripts requires external
+  controls such as a separate OS user or container.
 - Cryptographic protocols and primitives are provided by rsReticulum/`rns-crypto`;
   rsNomad implements no custom cryptography and stores no passwords.
 
